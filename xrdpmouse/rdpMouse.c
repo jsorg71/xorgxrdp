@@ -98,23 +98,19 @@ l_bound_by(int val, int low, int high)
 static void
 rdpEnqueueMotion(DeviceIntPtr device, int is_absolute, int x, int y)
 {
-    LLOGLN(10, ("rdpEnqueueMotion:"));
+    LOG(LOG_LEVEL_TRACE, "rdpEnqueueMotion:");
     xf86PostMotionEvent(device, is_absolute, 0, 2, x, y);
 }
 
 /******************************************************************************/
 static void
-rdpEnqueueButton(DeviceIntPtr device, int type, int buttons)
+rdpEnqueueButton(DeviceIntPtr device, int is_absolute, int type, int buttons)
 {
-    ValuatorMask *mask;
+    int is_down;
 
     LOG(LOG_LEVEL_TRACE, "rdpEnqueueButton:");
-    mask = valuator_mask_new(0);
-    if (mask != NULL)
-    {
-        QueuePointerEvents(device, type, buttons, 0, mask);
-        valuator_mask_free(&mask);
-    }
+    is_down = type == ButtonPress;
+    xf86PostButtonEvent(device, is_absolute, buttons, is_down, 0, 0);
 }
 
 /******************************************************************************/
@@ -133,14 +129,16 @@ PtrAddEvent(rdpPointer *pointer)
         if ((pointer->old_cursor_x != pointer->cursor_x) ||
                 (pointer->old_cursor_y != pointer->cursor_y))
         {
-            rdpEnqueueMotion(pointer->device, pointer->is_absolute, pointer->cursor_x, pointer->cursor_y);
+            rdpEnqueueMotion(pointer->device, pointer->is_absolute,
+                             pointer->cursor_x, pointer->cursor_y);
             pointer->old_cursor_x = pointer->cursor_x;
             pointer->old_cursor_y = pointer->cursor_y;
         }
     }
     else
     {
-        rdpEnqueueMotion(pointer->device, pointer->is_absolute, pointer->cursor_delta_x, pointer->cursor_delta_y);
+        rdpEnqueueMotion(pointer->device, pointer->is_absolute,
+                         pointer->cursor_delta_x, pointer->cursor_delta_y);
     }
 
     for (i = 0; i < NBUTTONS; i++)
@@ -151,13 +149,15 @@ PtrAddEvent(rdpPointer *pointer)
             {
                 type = ButtonPress;
                 buttons = i + 1;
-                rdpEnqueueButton(pointer->device, type, buttons);
+                rdpEnqueueButton(pointer->device, pointer->is_absolute,
+                                 type, buttons);
             }
             else
             {
                 type = ButtonRelease;
                 buttons = i + 1;
-                rdpEnqueueButton(pointer->device, type, buttons);
+                rdpEnqueueButton(pointer->device, pointer->is_absolute,
+                                 type, buttons);
             }
         }
     }
